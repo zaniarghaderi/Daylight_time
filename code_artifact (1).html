@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>شبیه‌ساز نجومی شب و روز و زاویه تابش خورشید</title>
+    
+    <!-- فونت فارسی وزیرمتن -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- کتابخانه D3 و TopoJSON برای رندر دقیق نقشه جهان -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Vazirmatn', 'sans-serif'],
+                    },
+                    colors: {
+                        space: {
+                            950: '#040711',
+                            900: '#090e1f',
+                            800: '#111936',
+                            700: '#1c2852',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background-color: #040711;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        /* اسلایدر سفارشی مدرن */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #1e293b 0%, #3b82f6 50%, #f59e0b 100%);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -5px;
+            background-color: #fbbf24;
+            border: 2px solid #ffffff;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.8);
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* افکت شیشه‌ای پنل‌ها */
+        .glass-panel {
+            background: rgba(13, 20, 42, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(99, 130, 214, 0.18);
+        }
+
+        /* انیمیشن درخشش خورشید */
+        @keyframes pulseSun {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.15); opacity: 1; }
+        }
+        .sun-glow {
+            animation: pulseSun 3s infinite ease-in-out;
+        }
+
+        /* اسکرول‌بار سفارشی */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090e1f;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #273766;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-gradient-to-b from-space-950 via-space-900 to-space-950">
+
+    <!-- هدر اصلی -->
+    <header class="glass-panel border-b border-slate-800/80 sticky top-0 z-30 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-300 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                    <svg class="w-6 h-6 text-slate-950" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-2.25A.75.75 0 0112 18zM7.758 17.303a.75.75 0 00-1.061-1.06l-1.591 1.59a.75.75 0 001.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 7.757a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 00-1.061 1.06l1.591 1.591z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">شبیه‌ساز نجومی شب و روز (نمای فنلاند و جهان)</h1>
+                    <p class="text-xs text-slate-400">نمایش دقیق مرز شب و روز، گرگ‌ومیش و زاویه تابش خورشید روی نقشه منطقه و جهان</p>
+                </div>
+            </div>
+
+            <!-- نمایشگر زمان فعلی شبیه‌سازی -->
+            <div class="flex items-center gap-2 sm:gap-3 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-slate-700/60">
+                <div class="text-left" dir="ltr">
+                    <div id="headerUtcTime" class="text-sm sm:text-base font-mono font-bold text-amber-400">12:00:00 UTC</div>
+                    <div id="headerDateDisplay" class="text-[11px] text-slate-400 text-right" dir="rtl">---</div>
+                </div>
+                <button id="btnLiveNow" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5 transition">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    زمان اکنون
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- محتوای اصلی -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        
+        <!-- ستون نقشه و کنترل‌های زمانی (8 ستون در دسکتاپ) -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+            
+            <!-- کانتینر نقشه جهان و مناطق -->
+            <div class="glass-panel rounded-2xl p-2 sm:p-3 relative overflow-hidden shadow-2xl">
+                
+                <!-- نوار انتخاب نمای کشور / منطقه -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-800/80 px-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-bold text-amber-300 ml-1">🔭 نمای نقشه:</span>
+                        <button data-region="finland" class="region-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition border bg-amber-500/25 text-amber-200 border-amber-400/60 shadow-sm">
+                            🇫🇮 کل فنلاند
+                        </button>
+                        <button data-region="world" class="region-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500">
+                            🌍 نمای جهانی
+                        </button>
+                        <button data-region="iran" class="region-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500">
+                            🇮🇷 ایران
+                        </button>
+                        <button data-region="scandinavia" class="region-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500">
+                            ❄️ اسکاندیناوی
+                        </button>
+                        <select id="regionSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:border-amber-400 focus:outline-none">
+                            <option value="finland" selected>🇫🇮 فنلاند (Finland)</option>
+                            <option value="world">🌍 کل جهان (World)</option>
+                            <option value="iran">🇮🇷 ایران (Iran)</option>
+                            <option value="scandinavia">🧭 اسکاندیناوی و نوردیک</option>
+                            <option value="europe">🇪🇺 اروپا (Europe)</option>
+                            <option value="north_america">🌎 آمریکای شمالی</option>
+                            <option value="east_asia">🌏 شرق آسیا</option>
+                            <option value="custom">📍 منطقه سفارشی / شهر</option>
+                        </select>
+                    </div>
+
+                    <button id="btnZoomSelected" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-medium flex items-center gap-1 transition" title="بزرگنمایی روی شهر یا نقطه انتخاب‌شده">
+                        <span>🎯 تمرکز روی نقطه انتخابی</span>
+                    </button>
+                </div>
+
+                <!-- راهنمای رنگ‌ها و لایه‌ها -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-emerald-700/70 border border-emerald-400/50 inline-block"></span> روز</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-indigo-900/80 border border-indigo-400/40 inline-block"></span> گرگ‌ومیش</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-slate-950 border border-slate-700 inline-block"></span> شب</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> خورشید</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+                            <input type="checkbox" id="toggleLabels" checked class="rounded text-amber-500 bg-slate-800 border-slate-600">
+                            <span>نام شهرها</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+                            <input type="checkbox" id="toggleContours" checked class="rounded text-amber-500 bg-slate-800 border-slate-600">
+                            <span>دایره‌های هم‌زاویه</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+                            <input type="checkbox" id="toggleGrid" checked class="rounded text-amber-500 bg-slate-800 border-slate-600">
+                            <span>مدارها</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- بوم نقشه (Canvas + لایه تعاملی) -->
+                <div id="mapWrapper" class="relative w-full aspect-[16/10] sm:aspect-[2/1] rounded-xl overflow-hidden bg-[#071124] border border-slate-700/70 cursor-crosshair select-none touch-none">
+                    <canvas id="worldMapCanvas" class="w-full h-full block"></canvas>
+                    
+                    <!-- دکمه‌های کنترل بزرگنمایی روی نقشه -->
+                    <div class="absolute bottom-3 left-3 z-20 flex flex-col gap-1.5">
+                        <button id="btnZoomIn" class="w-8 h-8 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white font-bold text-base flex items-center justify-center shadow-lg transition" title="بزرگنمایی">+</button>
+                        <button id="btnZoomOut" class="w-8 h-8 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white font-bold text-base flex items-center justify-center shadow-lg transition" title="کوچک‌نمایی">−</button>
+                    </div>
+
+                    <!-- نشانگر بارگذاری نقشه -->
+                    <div id="mapLoading" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 text-sm text-amber-300 z-30">
+                        در حال بارگذاری نقشه برداری باکیفیت جهان و فنلاند...
+                    </div>
+
+                    <!-- تولتیپ شناور هنگام حرکت موس روی نقشه -->
+                    <div id="hoverTooltip" class="hidden pointer-events-none absolute z-20 px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-700 text-[11px] text-slate-200 shadow-xl backdrop-blur-md">
+                    </div>
+                </div>
+
+                <div class="mt-2 px-1 flex flex-wrap items-center justify-between text-[11px] text-slate-400 gap-2">
+                    <span>💡 کلیک: انتخاب نقطه | اسکرول موس: زوم | کشیدن (Drag): جابجایی نقشه</span>
+                    <span id="subsolarReadout" class="text-amber-300/90 font-medium">نقطه زیرخورشیدی: --</span>
+                </div>
+            </div>
+
+            <!-- پنل کنترل زمان و تاریخ -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col gap-4">
+                
+                <!-- اسلایدر ساعت شبانه‌روز (UTC) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="timeSlider" class="text-xs sm:text-sm font-semibold text-slate-200 flex items-center gap-2">
+                            <span>ساعت شبانه‌روز (UTC):</span>
+                            <span id="sliderTimeBadge" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-xs" dir="ltr">12:00</span>
+                            <span id="finlandLocalTimeBadge" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono text-xs" dir="ltr">14:00 EET</span>
+                        </label>
+                        <div class="flex items-center gap-1.5">
+                            <button id="btnPlayPause" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1 transition shadow">
+                                <span id="playIcon">▶</span>
+                                <span id="playText">پخش خودکار</span>
+                            </button>
+                            <select id="simSpeed" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none">
+                                <option value="1">سرعت 1x (15دقیقه/ثانیه)</option>
+                                <option value="4" selected>سرعت 4x (1ساعت/ثانیه)</option>
+                                <option value="12">سرعت 12x (3ساعت/ثانیه)</option>
+                                <option value="60">چرخش سالانه (1روز/فریم)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <input type="range" id="timeSlider" min="0" max="1439" value="720" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 font-mono mt-1" dir="ltr">
+                        <span>00:00</span>
+                        <span>04:00</span>
+                        <span>08:00</span>
+                        <span>12:00</span>
+                        <span>16:00</span>
+                        <span>20:00</span>
+                        <span>23:59</span>
+                    </div>
+                </div>
+
+                <!-- اسلایدر روز سال و دکمه‌های میانبر نجومی -->
+                <div class="pt-3 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <div class="md:col-span-5 flex flex-col gap-1">
+                        <label for="datePicker" class="text-xs text-slate-300 font-medium">انتخاب تاریخ میلادی:</label>
+                        <input type="date" id="datePicker" class="bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-white focus:border-amber-400 focus:outline-none">
+                    </div>
+
+                    <div class="md:col-span-7 flex flex-col gap-1">
+                        <span class="text-xs text-slate-300 font-medium">رویدادهای نجومی سال (میل خورشید):</span>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                            <button data-season="vernal" class="season-btn px-2 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] text-emerald-300 transition">
+                                🌱 اعتدال بهاری
+                            </button>
+                            <button data-season="summer" class="season-btn px-2 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] text-amber-300 transition">
+                                ☀️ انقلاب تابستانی
+                            </button>
+                            <button data-season="autumnal" class="season-btn px-2 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] text-orange-300 transition">
+                                🍂 اعتدال پاییزی
+                            </button>
+                            <button data-season="winter" class="season-btn px-2 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] text-sky-300 transition">
+                                ❄️ انقلاب زمستانی
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ستون اطلاعات نقطه انتخاب‌شده و شهرها (4 ستون در دسکتاپ) -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+            
+            <!-- جستجوی جهانی شهرها و انتخاب سریع -->
+            <div class="glass-panel rounded-2xl p-4 relative z-20">
+                <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+                    <span>🌍 جستجوی تمام شهرهای جهان</span>
+                    <span class="text-[10px] text-slate-400 font-normal">بیش از ۲۰۰,۰۰۰ شهر</span>
+                </h2>
+                
+                <!-- باکس جستجو -->
+                <div class="relative mb-3">
+                    <div class="relative flex items-center">
+                        <input 
+                            type="text" 
+                            id="citySearchInput" 
+                            placeholder="نام شهر را وارد کنید (مثلاً: پاریس، Mashhad، Berlin)..." 
+                            autocomplete="off"
+                            class="w-full bg-slate-950/90 border border-slate-700/80 focus:border-amber-400 rounded-xl py-2 pr-9 pl-8 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition"
+                        >
+                        <svg class="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <button id="clearSearchBtn" class="hidden absolute left-2.5 text-slate-400 hover:text-white text-xs p-1" title="پاک کردن">
+                            ✕
+                        </button>
+                    </div>
+
+                    <!-- لیست کشویی نتایج جستجو -->
+                    <div id="searchResultsDropdown" class="hidden absolute left-0 right-0 mt-1.5 max-h-60 overflow-y-auto rounded-xl bg-slate-900/95 border border-slate-700 shadow-2xl backdrop-blur-xl z-50 divide-y divide-slate-800/80">
+                        <!-- نتایج به صورت پویا اضافه می‌شوند -->
+                    </div>
+                </div>
+
+                <div class="text-[11px] text-slate-400 mb-1.5">شهرهای منتخب:</div>
+                <div id="cityButtons" class="flex flex-wrap gap-1.5">
+                    <!-- دکمه‌ها با جاوااسکریپت ساخته می‌شوند -->
+                </div>
+            </div>
+
+            <!-- پنل تحلیل نجومی نقطه انتخاب‌شده -->
+            <div class="glass-panel rounded-2xl p-4 flex-1 flex flex-col justify-between gap-4">
+                <div>
+                    <div class="flex items-start justify-between border-b border-slate-800 pb-3">
+                        <div>
+                            <span class="text-[11px] text-amber-400 font-medium">نقطه انتخاب‌شده روی نقشه</span>
+                            <h3 id="selectedLocationName" class="text-lg font-bold text-white mt-0.5">واسا، فنلاند</h3>
+                            <p id="selectedCoords" class="text-xs text-slate-400 font-mono mt-0.5" dir="ltr">63.0951° N, 21.6165° E</p>
+                        </div>
+                        <div id="skyConditionBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                            ☀️ روز
+                        </div>
+                    </div>
+
+                    <!-- کارت‌های داده خورشیدی -->
+                    <div class="grid grid-cols-2 gap-2.5 mt-3">
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+                            <span class="text-[11px] text-slate-400 block">زاویه ارتفاع خورشید (Elevation)</span>
+                            <span id="statElevation" class="text-base sm:text-lg font-bold text-amber-400 font-mono" dir="ltr">+42.5°</span>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+                            <span class="text-[11px] text-slate-400 block">زاویه سمت (Azimuth)</span>
+                            <span id="statAzimuth" class="text-base sm:text-lg font-bold text-sky-400 font-mono" dir="ltr">185.2° (جنوب)</span>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+                            <span class="text-[11px] text-slate-400 block">طلوع خورشید (UTC)</span>
+                            <span id="statSunrise" class="text-sm sm:text-base font-bold text-emerald-400 font-mono" dir="ltr">03:15</span>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+                            <span class="text-[11px] text-slate-400 block">غروب خورشید (UTC)</span>
+                            <span id="statSunset" class="text-sm sm:text-base font-bold text-rose-400 font-mono" dir="ltr">15:40</span>
+                        </div>
+                    </div>
+
+                    <!-- طول روز و ظهر خورشیدی -->
+                    <div class="mt-2.5 bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">طول روز (مدت روشنایی)</span>
+                            <span id="statDayLength" class="text-sm font-bold text-white">12 ساعت و 25 دقیقه</span>
+                        </div>
+                        <div class="text-left">
+                            <span class="text-[11px] text-slate-400 block">ظهر خورشیدی (UTC)</span>
+                            <span id="statSolarNoon" class="text-sm font-bold text-amber-300 font-mono" dir="ltr">09:27</span>
+                        </div>
+                    </div>
+
+                    <!-- نمودار ارتفاع خورشید در طول 24 ساعت -->
+                    <div class="mt-4">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-semibold text-slate-300">نمودار ارتفاع خورشید در ۲۴ ساعت (UTC)</span>
+                            <span class="text-[10px] text-slate-400">خط افق: 0°</span>
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2">
+                            <canvas id="elevationChartCanvas" class="w-full h-32 block"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- اطلاعات نجومی جهانی -->
+                <div class="bg-blue-950/30 border border-blue-800/30 rounded-xl p-2.5 text-[11px] text-slate-300 flex items-center justify-between">
+                    <span>میل خورشید (Declination): <strong id="globalDeclination" class="text-amber-300 font-mono" dir="ltr">0.0°</strong></span>
+                    <span>معادله زمان: <strong id="globalEoT" class="text-sky-300 font-mono" dir="ltr">0.0m</strong></span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * شبیه‌ساز نجومی شب و روز و زاویه تابش خورشید
+         * محاسبات بر اساس الگوریتم‌های استاندارد نجومی NOAA / Jean Meeus
+         */
+
+        // لیست شهرهای شاخص فنلاند و جهان برای نمایش روی نقشه و دسترسی سریع
+        const FINLAND_CITIES = [
+            { name: "واسا، فنلاند", shortName: "واسا (Vaasa)", lat: 63.0951, lon: 21.6165, isFinland: true },
+            { name: "هلسینکی، فنلاند", shortName: "هلسینکی", lat: 60.1699, lon: 24.9384, isFinland: true },
+            { name: "تامپره، فنلاند", shortName: "تامپره", lat: 61.4978, lon: 23.7610, isFinland: true },
+            { name: "تورکو، فنلاند", shortName: "تورکو", lat: 60.4518, lon: 22.2666, isFinland: true },
+            { name: "اولو، فنلاند", shortName: "اولو (Oulu)", lat: 65.0121, lon: 25.4651, isFinland: true },
+            { name: "رووانیمی، فنلاند", shortName: "رووانیمی (لاپلند)", lat: 66.5039, lon: 25.7294, isFinland: true },
+            { name: "اوتسیوکی، فنلاند", shortName: "اوتسیوکی (شمال‌ترین)", lat: 69.9086, lon: 27.0284, isFinland: true }
+        ];
+
+        const WORLD_CITIES = [
+            { name: "تهران، ایران", shortName: "تهران", lat: 35.6892, lon: 51.3890 },
+            { name: "لندن، بریتانیا", shortName: "لندن", lat: 51.5074, lon: -0.1278 },
+            { name: "استکهلم، سوئد", shortName: "استکهلم", lat: 59.3293, lon: 18.0686 },
+            { name: "نیویورک، آمریکا", shortName: "نیویورک", lat: 40.7128, lon: -74.0060 },
+            { name: "توکیو، ژاپن", shortName: "توکیو", lat: 35.6762, lon: 139.6503 },
+            { name: "سیدنی، استرالیا", shortName: "سیدنی", lat: -33.8688, lon: 151.2093 },
+            { name: "ریکیاویک، ایسلند", shortName: "ریکیاویک", lat: 64.1466, lon: -21.9426 }
+        ];
+
+        const ALL_PIN_CITIES = [...FINLAND_CITIES, ...WORLD_CITIES];
+
+        // محدوده‌های از پیش تعریف‌شده برای کشورها و مناطق (Bounding Boxes)
+        const REGION_PRESETS = {
+            finland: { label: "فنلاند", minLon: 17.5, maxLon: 33.5, minLat: 59.0, maxLat: 70.6 },
+            world: { label: "کل جهان", minLon: -180, maxLon: 180, minLat: -90, maxLat: 90 },
+            iran: { label: "ایران", minLon: 43.0, maxLon: 64.5, minLat: 24.5, maxLat: 40.5 },
+            scandinavia: { label: "اسکاندیناوی", minLon: 3.0, maxLon: 34.0, minLat: 54.0, maxLat: 71.5 },
+            europe: { label: "اروپا", minLon: -12.0, maxLon: 42.0, minLat: 34.0, maxLat: 71.5 },
+            north_america: { label: "آمریکای شمالی", minLon: -168.0, maxLon: -52.0, minLat: 14.0, maxLat: 72.0 },
+            east_asia: { label: "شرق آسیا", minLon: 95.0, maxLon: 150.0, minLat: 18.0, maxLat: 54.0 }
+        };
+
+        // وضعیت برنامه (با نمای پیش‌فرض فنلاند و نقطه پیش‌فرض واسا، فنلاند)
+        const state = {
+            date: new Date(),
+            isPlaying: false,
+            speed: 4,
+            selectedPoint: { name: "واسا، فنلاند", lat: 63.0951, lon: 21.6165 },
+            activeRegion: 'finland',
+            // دوربین فعلی و هدف برای انیمیشن نرم زوم/جابجایی
+            view: { ...REGION_PRESETS.finland },
+            targetView: { ...REGION_PRESETS.finland },
+            showLabels: true,
+            showContours: true,
+            showGrid: true,
+            landGeoJSON: null,
+            countriesGeoJSON: null,
+            isDragging: false,
+            dragMoved: false,
+            lastMouseX: 0,
+            lastMouseY: 0
+        };
+
+        // المان‌های DOM
+        const canvas = document.getElementById('worldMapCanvas');
+        const ctx = canvas.getContext('2d');
+        const chartCanvas = document.getElementById('elevationChartCanvas');
+        const chartCtx = chartCanvas.getContext('2d');
+        const timeSlider = document.getElementById('timeSlider');
+        const datePicker = document.getElementById('datePicker');
+
+        // ==========================================
+        // ۱. توابع محاسبات نجومی (NOAA / Jean Meeus)
+        // ==========================================
+        const RAD = Math.PI / 180;
+        const DEG = 180 / Math.PI;
+
+        function getJulianDay(date) {
+            return (date.getTime() / 86400000) + 2440587.5;
+        }
+
+        function getSolarParameters(date) {
+            const jd = getJulianDay(date);
+            const n = jd - 2451545.0; // روزهای سپری شده از مبدأ J2000.0
+            const L = (280.460 + 0.9856474 * n) % 360;
+            const g = ((357.528 + 0.9856003 * n) % 360) * RAD;
+
+            // طول دایرةالبروجی خورشید
+            const lambda = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD;
+            // انحراف محور زمین (Obliquity)
+            const epsilon = (23.439 - 0.0000004 * n) * RAD;
+
+            // میل خورشید (Declination) به درجه
+            const declination = Math.asin(Math.sin(epsilon) * Math.sin(lambda)) * DEG;
+
+            // معادله زمان (Equation of Time) بر حسب دقیقه
+            const eqTime = -7.655 * Math.sin(g) + 9.873 * Math.sin(2 * lambda + 3.588);
+
+            // طول جغرافیایی نقطه زیرخورشیدی (Subsolar Longitude)
+            const utcMinutes = date.getUTCHours() * 60 + date.getUTCMinutes() + date.getUTCSeconds() / 60;
+            let subsolarLon = -((utcMinutes + eqTime) / 4 - 180);
+            subsolarLon = ((subsolarLon + 540) % 360) - 180;
+
+            return {
+                declination,
+                eqTime,
+                subsolarLat: declination,
+                subsolarLon
+            };
+        }
+
+        function getSunPositionAt(lat, lon, solarParams) {
+            const latRad = lat * RAD;
+            const decRad = solarParams.declination * RAD;
+            const hourAngleRad = (lon - solarParams.subsolarLon) * RAD;
+
+            const sinEl = Math.sin(latRad) * Math.sin(decRad) +
+                          Math.cos(latRad) * Math.cos(decRad) * Math.cos(hourAngleRad);
+            const elevation = Math.asin(Math.max(-1, Math.min(1, sinEl))) * DEG;
+
+            const y = -Math.sin(hourAngleRad);
+            const x = Math.tan(decRad) * Math.cos(latRad) - Math.sin(latRad) * Math.cos(hourAngleRad);
+            let azimuth = Math.atan2(y, x) * DEG;
+            azimuth = (azimuth + 360) % 360;
+
+            return { elevation, azimuth };
+        }
+
+        function getSunriseSunset(lat, lon, date) {
+            const sp = getSolarParameters(date);
+            const solarNoonMinutes = (720 - 4 * lon - sp.eqTime + 1440) % 1440;
+
+            const latRad = lat * RAD;
+            const decRad = sp.declination * RAD;
+            const zenithRad = 90.833 * RAD; // اصلاح شکست جو و شعاع خورشید
+
+            const cosH = (Math.cos(zenithRad) - Math.sin(latRad) * Math.sin(decRad)) /
+                         (Math.cos(latRad) * Math.cos(decRad));
+
+            if (cosH > 1) {
+                return { status: 'polar_night', solarNoonMinutes };
+            }
+            if (cosH < -1) {
+                return { status: 'midnight_sun', solarNoonMinutes };
+            }
+
+            const H = Math.acos(cosH) * DEG;
+            const halfDayMinutes = H * 4;
+            const sunriseMinutes = (solarNoonMinutes - halfDayMinutes + 1440) % 1440;
+            const sunsetMinutes = (solarNoonMinutes + halfDayMinutes + 1440) % 1440;
+
+            return {
+                status: 'normal',
+                sunriseMinutes,
+                sunsetMinutes,
+                solarNoonMinutes,
+                dayLengthMinutes: halfDayMinutes * 2
+            };
+        }
+
+        function formatMinutesToHHMM(totalMins) {
+            const m = Math.round((totalMins + 1440) % 1440);
+            const hrs = String(Math.floor(m / 60)).padStart(2, '0');
+            const mins = String(m % 60).padStart(2, '0');
+            return `${hrs}:${mins}`;
+        }
+
+        function getDirectionNameFa(az) {
+            const dirs = ['شمال', 'شمال‌شرق', 'شرق', 'جنوب‌شرق', 'جنوب', 'جنوب‌غرب', 'غرب', 'شمال‌غرب'];
+            const idx = Math.round(az / 45) % 8;
+            return dirs[idx];
+        }
+
+        function updatePlayButtonUI() {
+            const playIcon = document.getElementById('playIcon');
+            const playText = document.getElementById('playText');
+            const btn = document.getElementById('btnPlayPause');
+            if (state.isPlaying) {
+                playIcon.innerText = '⏸';
+                playText.innerText = 'توقف';
+                btn.classList.remove('bg-blue-600', 'hover:bg-blue-500');
+                btn.classList.add('bg-amber-600', 'hover:bg-amber-500');
+            } else {
+                playIcon.innerText = '▶';
+                playText.innerText = 'پخش خودکار';
+                btn.classList.remove('bg-amber-600', 'hover:bg-amber-500');
+                btn.classList.add('bg-blue-600', 'hover:bg-blue-500');
+            }
+        }
+
+        // ==========================================
+        // ۲. بارگذاری نقشه برداری جهان با رزولوشن بالا (50m TopoJSON)
+        // ==========================================
+        /**
+         * برش و اصلاح حلقه‌های GeoJSON در مرز نصف‌النهار ۱۸۰ درجه (±180°) و اصلاح جهت چرخش (Winding Order)
+         * برای جلوگیری از ایجاد نوار وارونه بین خشکی و دریا در مناطق قطبی و شمالگان
+         */
+        function sanitizeRingForEquirectangular(ring) {
+            if (!ring || ring.length < 3) return [];
+            const segments = [[]];
+            for (let i = 0; i < ring.length; i++) {
+                const pt = ring[i];
+                const lon = Math.max(-180, Math.min(180, pt[0]));
+                const lat = Math.max(-89.9, Math.min(89.9, pt[1]));
+                const curr = [lon, lat];
+
+                if (i > 0) {
+                    const prev = ring[i - 1];
+                    const dLon = lon - prev[0];
+                    // تشخیص پرش از روی نصف‌النهار ۱۸۰ درجه (Antimeridian jump)
+                    if (Math.abs(dLon) > 180) {
+                        const sign = prev[0] >= 0 ? 1 : -1;
+                        const t = (sign * 180 - prev[0]) / (lon + sign * 360 - prev[0]);
+                        const crossLat = prev[1] + t * (lat - prev[1]);
+                        segments[segments.length - 1].push([sign * 180, crossLat]);
+                        segments.push([[-sign * 180, crossLat]]);
+                    }
+                }
+                segments[segments.length - 1].push(curr);
+            }
+
+            // اگر چندضلعی در مرز ±180 برش خورده باشد، قطعات را به‌صورت جداگانه می‌بندیم
+            if (segments.length > 1) {
+                const first = segments[0];
+                const last = segments[segments.length - 1];
+                if (Math.abs(first[0][0] - last[last.length - 1][0]) < 180) {
+                    segments[0] = last.concat(first);
+                    segments.pop();
+                }
+            }
+
+            return segments.filter(seg => seg.length >= 3).map(seg => {
+                // بستن حلقه و اطمینان از عدم عبور از عرض جغرافیایی کاذب
+                const closed = [...seg];
+                const first = closed[0];
+                const last = closed[closed.length - 1];
+                if (first[0] !== last[0] || first[1] !== last[1]) {
+                    closed.push([first[0], first[1]]);
+                }
+                return closed;
+            });
+        }
+
+        function sanitizeGeoJSON(geo) {
+            if (!geo) return null;
+            const cleanFeatures = [];
+            const features = geo.type === 'FeatureCollection' ? geo.features : [geo];
+
+            features.forEach(feat => {
+                if (!feat || !feat.geometry) return;
+                const geom = feat.geometry;
+                const polys = geom.type === 'Polygon' ? [geom.coordinates] :
+                              geom.type === 'MultiPolygon' ? geom.coordinates : [];
+
+                polys.forEach(polyRings => {
+                    const outerSegments = sanitizeRingForEquirectangular(polyRings[0]);
+                    outerSegments.forEach(outer => {
+                        const newRings = [outer];
+                        // حفظ حفره‌ها (دریاچه‌ها) فقط در صورتی که در همان نیم‌کره طولی باشند
+                        for (let h = 1; h < polyRings.length; h++) {
+                            const holeSegs = sanitizeRingForEquirectangular(polyRings[h]);
+                            holeSegs.forEach(hs => {
+                                if (Math.abs(hs[0][0] - outer[0][0]) < 180) {
+                                    newRings.push(hs);
+                                }
+                            });
+                        }
+                        cleanFeatures.push({
+                            type: 'Feature',
+                            properties: feat.properties || {},
+                            geometry: { type: 'Polygon', coordinates: newRings }
+                        });
+                    });
+                });
+            });
+
+            return { type: 'FeatureCollection', features: cleanFeatures };
+        }
+
+        async function loadWorldMap() {
+            try {
+                // دریافت نقشه باکیفیت 50m برای نمایش دقیق سواحل فنلاند، گرینلند، سوالبارد و مرز کشورها
+                const response = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');
+                const topology = await response.json();
+                const rawLand = topojson.feature(topology, topology.objects.land);
+                state.landGeoJSON = sanitizeGeoJSON(rawLand);
+                state.countriesGeoJSON = topojson.mesh(topology, topology.objects.countries, (a, b) => a !== b);
+                document.getElementById('mapLoading').classList.add('hidden');
+                renderAll();
+            } catch (err) {
+                console.warn('تلاش با نقشه 110m:', err);
+                try {
+                    const fallbackRes = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+                    const topology = await fallbackRes.json();
+                    const rawLand = topojson.feature(topology, topology.objects.land);
+                    state.landGeoJSON = sanitizeGeoJSON(rawLand);
+                    state.countriesGeoJSON = topojson.mesh(topology, topology.objects.countries, (a, b) => a !== b);
+                } catch (e) {
+                    console.warn('حالت آفلاین نقشه');
+                }
+                document.getElementById('mapLoading').classList.add('hidden');
+                renderAll();
+            }
+        }
+
+        // ==========================================
+        // ۳. توابع تبدیل مختصات جغرافیایی به پیکسل بر اساس نمای فعلی (Viewport)
+        // ==========================================
+        function getAdjustedViewBounds(w, h) {
+            const { minLon, maxLon, minLat, maxLat } = state.view;
+            const centerLon = (minLon + maxLon) / 2;
+            const centerLat = (minLat + maxLat) / 2;
+            let spanLon = maxLon - minLon;
+            let spanLat = maxLat - minLat;
+
+            // حفظ تناسب ابعاد بدون کشیدگی بیش از حد
+            const aspect = w / h;
+            // ضریب اصلاح کشیدگی عرض جغرافیایی برای عرض‌های بالا (مثل فنلاند)
+            const latScaleFactor = Math.max(0.45, Math.cos(centerLat * RAD));
+            const effectiveAspect = aspect / latScaleFactor;
+
+            if (spanLon / spanLat < effectiveAspect) {
+                spanLon = spanLat * effectiveAspect;
+            } else {
+                spanLat = spanLon / effectiveAspect;
+            }
+
+            // محدود کردن به مرزهای کره زمین
+            spanLat = Math.min(180, spanLat);
+            spanLon = Math.min(360, spanLon);
+
+            let vMinLat = Math.max(-90, centerLat - spanLat / 2);
+            let vMaxLat = Math.min(90, centerLat + spanLat / 2);
+            if (vMinLat === -90) vMaxLat = Math.min(90, -90 + spanLat);
+            if (vMaxLat === 90) vMinLat = Math.max(-90, 90 - spanLat);
+
+            let vMinLon = centerLon - spanLon / 2;
+            let vMaxLon = centerLon + spanLon / 2;
+
+            return { minLon: vMinLon, maxLon: vMaxLon, minLat: vMinLat, maxLat: vMaxLat };
+        }
+
+        function geoToPixel(lon, lat, bounds, w, h) {
+            const x = ((lon - bounds.minLon) / (bounds.maxLon - bounds.minLon)) * w;
+            const y = ((bounds.maxLat - lat) / (bounds.maxLat - bounds.minLat)) * h;
+            return [x, y];
+        }
+
+        function pixelToGeo(x, y, bounds, w, h) {
+            const lon = bounds.minLon + (x / w) * (bounds.maxLon - bounds.minLon);
+            const lat = bounds.maxLat - (y / h) * (bounds.maxLat - bounds.minLat);
+            return {
+                lat: Math.max(-90, Math.min(90, lat)),
+                lon: ((lon + 540) % 360) - 180
+            };
+        }
+
+        function setRegionFocus(regionKey, customBounds = null) {
+            state.activeRegion = regionKey;
+            const selectEl = document.getElementById('regionSelect');
+            if (selectEl && selectEl.querySelector(`option[value="${regionKey}"]`)) {
+                selectEl.value = regionKey;
+            }
+
+            // به‌روزرسانی استایل دکمه‌های سریع منطقه
+            document.querySelectorAll('.region-btn').forEach(btn => {
+                if (btn.dataset.region === regionKey) {
+                    btn.className = 'region-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition border bg-amber-500/25 text-amber-200 border-amber-400/60 shadow-sm';
+                } else {
+                    btn.className = 'region-btn px-2.5 py-1 rounded-lg text-xs font-medium transition border bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500';
+                }
+            });
+
+            if (customBounds) {
+                state.targetView = { ...customBounds };
+            } else if (REGION_PRESETS[regionKey]) {
+                state.targetView = { ...REGION_PRESETS[regionKey] };
+            }
+        }
+
+        function zoomAroundPoint(lat, lon, spanDeg = 14) {
+            setRegionFocus('custom', {
+                minLon: lon - spanDeg * 0.75,
+                maxLon: lon + spanDeg * 0.75,
+                minLat: Math.max(-88, lat - spanDeg * 0.55),
+                maxLat: Math.min(88, lat + spanDeg * 0.55)
+            });
+        }
+
+        function resizeCanvases() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            const mapRect = canvas.getBoundingClientRect();
+            const mapW = Math.max(300, Math.floor(mapRect.width * dpr));
+            const mapH = Math.max(180, Math.floor(mapRect.height * dpr));
+            if (canvas.width !== mapW || canvas.height !== mapH) {
+                canvas.width = mapW;
+                canvas.height = mapH;
+            }
+
+            const chartRect = chartCanvas.getBoundingClientRect();
+            const chartW = Math.max(240, Math.floor(chartRect.width * dpr));
+            const chartH = Math.max(96, Math.floor(chartRect.height * dpr));
+            if (chartCanvas.width !== chartW || chartCanvas.height !== chartH) {
+                chartCanvas.width = chartW;
+                chartCanvas.height = chartH;
+            }
+        }
+
+        function renderWorldMap(solarParams) {
+            const w = canvas.width;
+            const h = canvas.height;
+            if (!w || !h) return;
+
+            const bounds = getAdjustedViewBounds(w, h);
+            ctx.clearRect(0, 0, w, h);
+
+            // ۱. پس‌زمینه دریا و اقیانوس‌ها در روز (همیشه به‌عنوان لایه پایه رسم می‌شود)
+            const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
+            oceanGrad.addColorStop(0, '#0b2548');
+            oceanGrad.addColorStop(0.5, '#123a70');
+            oceanGrad.addColorStop(1, '#0b2548');
+            ctx.fillStyle = oceanGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // تبدیل سفارشی بدون انحراف کروی (Cartesian Equirectangular) برای جلوگیری از وارونگی حلقه‌های قطبی
+            const customTransform = d3.geoTransform({
+                point: function(lon, lat) {
+                    const clampedLat = Math.max(-89.9, Math.min(89.9, lat));
+                    const x = ((lon - bounds.minLon) / (bounds.maxLon - bounds.minLon)) * w;
+                    const y = ((bounds.maxLat - clampedLat) / (bounds.maxLat - bounds.minLat)) * h;
+                    this.stream.point(x, y);
+                }
+            });
+            const pathGenerator = d3.geoPath(customTransform, ctx);
+
+            // ۲. رسم خشکی‌ها و قاره‌ها (نمای روز) با رنگ متمایز و قانون پر کردن evenodd برای حفره‌های داخلی
+            if (state.landGeoJSON) {
+                ctx.save();
+                ctx.fillStyle = '#25543c';
+                ctx.lineWidth = (bounds.maxLon - bounds.minLon) < 40 ? 1.4 : 0.9;
+                ctx.strokeStyle = '#438a63';
+
+                // رسم جداگانه هر چندضلعی خشکی تا تداخل حلقه‌های قطبی ایجاد نشود
+                state.landGeoJSON.features.forEach(feature => {
+                    ctx.beginPath();
+                    pathGenerator(feature);
+                    ctx.fill('evenodd');
+                    ctx.stroke();
+                });
+                ctx.restore();
+
+                // مرز کشورها با جلوگیری از کشیده شدن خطوط افقی در عرض نقشه هنگام عبور از ±180°
+                if (state.countriesGeoJSON) {
+                    ctx.save();
+                    ctx.beginPath();
+                    state.countriesGeoJSON.coordinates.forEach(line => {
+                        for (let i = 0; i < line.length; i++) {
+                            const [lon, lat] = line[i];
+                            const x = ((lon - bounds.minLon) / (bounds.maxLon - bounds.minLon)) * w;
+                            const y = ((bounds.maxLat - lat) / (bounds.maxLat - bounds.minLat)) * h;
+                            if (i === 0 || Math.abs(lon - line[i - 1][0]) > 180) {
+                                ctx.moveTo(x, y);
+                            } else {
+                                ctx.lineTo(x, y);
+                            }
+                        }
+                    });
+                    ctx.lineWidth = (bounds.maxLon - bounds.minLon) < 40 ? 1.5 : 0.6;
+                    ctx.strokeStyle = (bounds.maxLon - bounds.minLon) < 40
+                        ? 'rgba(255, 255, 255, 0.38)'
+                        : 'rgba(255, 255, 255, 0.16)';
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // ۳. محاسبه و رسم لایه شب و گرگ‌ومیش با دقت بالا در کادر فعلی
+            drawTerminatorOverlay(w, h, bounds, solarParams);
+
+            // ۴. رسم چراغ شهرها و برچسب‌ها در نمای زوم‌شده
+            drawCityLightsAndLabels(w, h, bounds, solarParams);
+
+            // ۵. رسم خطوط مدارها و نصف‌النهارها (شامل مدار قطب شمال 66.56° در فنلاند!)
+            if (state.showGrid) {
+                drawAstronomicalLines(w, h, bounds);
+            }
+
+            // ۶. رسم دایره‌های هم‌زاویه تابش خورشید
+            if (state.showContours) {
+                drawElevationContours(w, h, bounds, solarParams);
+            }
+
+            // ۷. رسم موقعیت خورشید (Subsolar Point) اگر در کادر باشد
+            drawSubsolarIcon(w, h, bounds, solarParams);
+
+            // ۸. رسم پین نقطه انتخاب‌شده کاربر
+            drawSelectedPin(w, h, bounds);
+        }
+
+        /**
+         * رندر دقیق ناحیه شب و ۳ لایه گرگ‌ومیش (Civil, Nautical, Astronomical) در محدوده زوم‌شده
+         */
+        function drawTerminatorOverlay(w, h, bounds, solarParams) {
+            const scaleFactor = 4;
+            const sw = Math.ceil(w / scaleFactor);
+            const sh = Math.ceil(h / scaleFactor);
+
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = sw;
+            offCanvas.height = sh;
+            const offCtx = offCanvas.getContext('2d');
+            const imgData = offCtx.createImageData(sw, sh);
+            const data = imgData.data;
+
+            const decRad = solarParams.declination * RAD;
+            const sinDec = Math.sin(decRad);
+            const cosDec = Math.cos(decRad);
+            const subLon = solarParams.subsolarLon;
+
+            const latSpan = bounds.maxLat - bounds.minLat;
+            const lonSpan = bounds.maxLon - bounds.minLon;
+
+            const sinLatArr = new Float32Array(sh);
+            const cosLatArr = new Float32Array(sh);
+            for (let y = 0; y < sh; y++) {
+                const lat = bounds.maxLat - (y / sh) * latSpan;
+                const latRad = lat * RAD;
+                sinLatArr[y] = Math.sin(latRad);
+                cosLatArr[y] = Math.cos(latRad);
+            }
+
+            const cosHArr = new Float32Array(sw);
+            for (let x = 0; x < sw; x++) {
+                const lon = bounds.minLon + (x / sw) * lonSpan;
+                cosHArr[x] = Math.cos((lon - subLon) * RAD);
+            }
+
+            for (let y = 0; y < sh; y++) {
+                const sLat = sinLatArr[y];
+                const cLat = cosLatArr[y];
+                const rowOffset = y * sw * 4;
+
+                for (let x = 0; x < sw; x++) {
+                    const sinEl = sLat * sinDec + cLat * cosDec * cosHArr[x];
+                    const idx = rowOffset + x * 4;
+
+                    if (sinEl > 0.02) {
+                        data[idx + 3] = 0;
+                    } else if (sinEl > -0.1045) {
+                        // گرگ‌ومیش مدنی (Civil Twilight: 0 تا -6 درجه)
+                        const t = (0.02 - sinEl) / 0.1245;
+                        data[idx] = 18;
+                        data[idx + 1] = 27;
+                        data[idx + 2] = 62;
+                        data[idx + 3] = Math.round(t * 115);
+                    } else if (sinEl > -0.2079) {
+                        // گرگ‌ومیش دریایی (Nautical Twilight: -6 تا -12 درجه)
+                        const t = (-0.1045 - sinEl) / 0.1034;
+                        data[idx] = 9;
+                        data[idx + 1] = 15;
+                        data[idx + 2] = 40;
+                        data[idx + 3] = Math.round(115 + t * 55);
+                    } else if (sinEl > -0.3090) {
+                        // گرگ‌ومیش نجومی (Astronomical Twilight: -12 تا -18 درجه)
+                        const t = (-0.2079 - sinEl) / 0.1011;
+                        data[idx] = 4;
+                        data[idx + 1] = 8;
+                        data[idx + 2] = 24;
+                        data[idx + 3] = Math.round(170 + t * 45);
+                    } else {
+                        // شب کامل (Night: زیر -18 درجه)
+                        data[idx] = 3;
+                        data[idx + 1] = 6;
+                        data[idx + 2] = 18;
+                        data[idx + 3] = 215;
+                    }
+                }
+            }
+
+            offCtx.putImageData(imgData, 0, 0);
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(offCanvas, 0, 0, w, h);
+            ctx.restore();
+        }
+
+        function drawCityLightsAndLabels(w, h, bounds, solarParams) {
+            const isZoomed = (bounds.maxLon - bounds.minLon) < 55;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            ALL_PIN_CITIES.forEach(city => {
+                if (city.lon < bounds.minLon - 2 || city.lon > bounds.maxLon + 2 ||
+                    city.lat < bounds.minLat - 2 || city.lat > bounds.maxLat + 2) {
+                    return;
+                }
+
+                const [x, y] = geoToPixel(city.lon, city.lat, bounds, w, h);
+                const sunPos = getSunPositionAt(city.lat, city.lon, solarParams);
+
+                if (sunPos.elevation < -1.5) {
+                    const radius = isZoomed ? 10 * dpr : 7 * dpr;
+                    const glow = ctx.createRadialGradient(x, y, 0.5, x, y, radius);
+                    glow.addColorStop(0, 'rgba(255, 220, 110, 0.98)');
+                    glow.addColorStop(0.45, 'rgba(255, 170, 50, 0.45)');
+                    glow.addColorStop(1, 'rgba(255, 170, 50, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(x, y, radius, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(x, y, isZoomed ? 3 * dpr : 2 * dpr, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // نمایش نام شهر و زاویه خورشید روی نقشه در حالت زوم منطقه‌ای/کشوری
+                if (state.showLabels && isZoomed) {
+                    ctx.save();
+                    ctx.font = `600 ${Math.round(11 * dpr)}px Vazirmatn, sans-serif`;
+                    const labelText = `${city.shortName} (${sunPos.elevation >= 0 ? '+' : ''}${sunPos.elevation.toFixed(0)}°)`;
+                    const textWidth = ctx.measureText(labelText).width;
+                    const padX = 5 * dpr;
+                    const boxH = 16 * dpr;
+                    const boxX = x + 7 * dpr;
+                    const boxY = y - boxH / 2;
+
+                    ctx.fillStyle = 'rgba(6, 11, 26, 0.78)';
+                    ctx.beginPath();
+                    ctx.roundRect(boxX, boxY, textWidth + padX * 2, boxH, 4 * dpr);
+                    ctx.fill();
+
+                    ctx.fillStyle = sunPos.elevation > 0 ? '#fde68a' : '#cbd5e1';
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(labelText, boxX + padX, y + 1);
+                    ctx.restore();
+                }
+            });
+        }
+
+        function drawAstronomicalLines(w, h, bounds) {
+            ctx.save();
+            const isZoomed = (bounds.maxLon - bounds.minLon) < 50;
+            const step = isZoomed ? 5 : 30;
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+            ctx.lineWidth = 0.8;
+
+            const startLon = Math.floor(bounds.minLon / step) * step;
+            for (let lon = startLon; lon <= bounds.maxLon; lon += step) {
+                const [x] = geoToPixel(lon, 0, bounds, w, h);
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+
+            const startLat = Math.floor(bounds.minLat / step) * step;
+            for (let lat = startLat; lat <= bounds.maxLat; lat += step) {
+                if (lat === 0) continue;
+                const [, y] = geoToPixel(0, lat, bounds, w, h);
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            // خط استوا (Equator)
+            if (bounds.minLat <= 0 && bounds.maxLat >= 0) {
+                const [, eqY] = geoToPixel(0, 0, bounds, w, h);
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(0, eqY);
+                ctx.lineTo(w, eqY);
+                ctx.stroke();
+            }
+
+            // مدار راس‌السرطان و راس‌الجدی
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+            [23.44, -23.44].forEach(lat => {
+                if (bounds.minLat <= lat && bounds.maxLat >= lat) {
+                    const [, y] = geoToPixel(0, lat, bounds, w, h);
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(w, y);
+                    ctx.stroke();
+                }
+            });
+
+            // مدار قطب شمال و جنوب (66.56° N/S - بسیار مهم برای شمال فنلاند و لاپلند)
+            ctx.strokeStyle = 'rgba(129, 140, 248, 0.65)';
+            [66.56, -66.56].forEach(lat => {
+                if (bounds.minLat <= lat && bounds.maxLat >= lat) {
+                    const [, y] = geoToPixel(0, lat, bounds, w, h);
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(w, y);
+                    ctx.stroke();
+
+                    if (isZoomed) {
+                        ctx.fillStyle = 'rgba(165, 180, 252, 0.9)';
+                        ctx.font = '11px Vazirmatn, sans-serif';
+                        ctx.fillText('مدار قطب شمال (Arctic Circle 66.56°N)', 12, y - 5);
+                    }
+                }
+            });
+
+            ctx.restore();
+        }
+
+        function drawElevationContours(w, h, bounds, solarParams) {
+            const customTransform = d3.geoTransform({
+                point: function(lon, lat) {
+                    const x = ((lon - bounds.minLon) / (bounds.maxLon - bounds.minLon)) * w;
+                    const y = ((bounds.maxLat - lat) / (bounds.maxLat - bounds.minLat)) * h;
+                    this.stream.point(x, y);
+                }
+            });
+            const pathGen = d3.geoPath(customTransform, ctx);
+
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.lineWidth = 1.1;
+
+            [30, 60].forEach(elev => {
+                const radiusDeg = 90 - elev;
+                const circle = d3.geoCircle()
+                    .center([solarParams.subsolarLon, solarParams.subsolarLat])
+                    .radius(radiusDeg)();
+
+                ctx.beginPath();
+                pathGen(circle);
+                ctx.strokeStyle = elev === 60 ? 'rgba(251, 191, 36, 0.6)' : 'rgba(251, 191, 36, 0.32)';
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+
+        function drawSubsolarIcon(w, h, bounds, solarParams) {
+            if (solarParams.subsolarLon < bounds.minLon - 5 || solarParams.subsolarLon > bounds.maxLon + 5 ||
+                solarParams.subsolarLat < bounds.minLat - 5 || solarParams.subsolarLat > bounds.maxLat + 5) {
+                return;
+            }
+
+            const [x, y] = geoToPixel(solarParams.subsolarLon, solarParams.subsolarLat, bounds, w, h);
+
+            ctx.save();
+            const sunGrad = ctx.createRadialGradient(x, y, 2, x, y, 28);
+            sunGrad.addColorStop(0, 'rgba(255, 250, 200, 1)');
+            sunGrad.addColorStop(0.3, 'rgba(251, 191, 36, 0.85)');
+            sunGrad.addColorStop(0.7, 'rgba(245, 158, 11, 0.25)');
+            sunGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+
+            ctx.fillStyle = sunGrad;
+            ctx.beginPath();
+            ctx.arc(x, y, 28, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSelectedPin(w, h, bounds) {
+            const { lat, lon } = state.selectedPoint;
+            const [x, y] = geoToPixel(lon, lat, bounds, w, h);
+
+            ctx.save();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(x, y, 10, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // ==========================================
+        // ۴. نمودار ۲۴ ساعته ارتفاع خورشید
+        // ==========================================
+        function renderElevationChart(solarParams) {
+            const w = chartCanvas.width;
+            const h = chartCanvas.height;
+            chartCtx.clearRect(0, 0, w, h);
+
+            const padL = 28, padR = 10, padT = 12, padB = 18;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+
+            // محور افق (0 درجه)
+            const zeroY = padT + plotH / 2;
+
+            // پس‌زمینه ناحیه روز و شب در نمودار
+            chartCtx.fillStyle = 'rgba(251, 191, 36, 0.06)';
+            chartCtx.fillRect(padL, padT, plotW, plotH / 2);
+            chartCtx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+            chartCtx.fillRect(padL, zeroY, plotW, plotH / 2);
+
+            // خط افق 0 درجه
+            chartCtx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+            chartCtx.lineWidth = 1;
+            chartCtx.beginPath();
+            chartCtx.moveTo(padL, zeroY);
+            chartCtx.lineTo(w - padR, zeroY);
+            chartCtx.stroke();
+
+            // برچسب‌های محور عمودی
+            chartCtx.fillStyle = '#94a3b8';
+            chartCtx.font = '10px monospace';
+            chartCtx.textAlign = 'right';
+            chartCtx.fillText('+90°', padL - 4, padT + 8);
+            chartCtx.fillText('0°', padL - 4, zeroY + 3);
+            chartCtx.fillText('-90°', padL - 4, h - padB);
+
+            // محاسبه نقاط منحنی برای 24 ساعت روز
+            const { lat, lon } = state.selectedPoint;
+            const baseDate = new Date(Date.UTC(
+                state.date.getUTCFullYear(),
+                state.date.getUTCMonth(),
+                state.date.getUTCDate(),
+                0, 0, 0
+            ));
+
+            chartCtx.beginPath();
+            const steps = 96; // هر 15 دقیقه
+            for (let i = 0; i <= steps; i++) {
+                const mins = (i / steps) * 1440;
+                const d = new Date(baseDate.getTime() + mins * 60000);
+                const sp = getSolarParameters(d);
+                const pos = getSunPositionAt(lat, lon, sp);
+
+                const px = padL + (i / steps) * plotW;
+                const py = zeroY - (pos.elevation / 90) * (plotH / 2);
+
+                if (i === 0) chartCtx.moveTo(px, py);
+                else chartCtx.lineTo(px, py);
+            }
+            chartCtx.strokeStyle = '#fbbf24';
+            chartCtx.lineWidth = 2;
+            chartCtx.stroke();
+
+            // نشانگر زمان فعلی روی نمودار
+            const currentMins = state.date.getUTCHours() * 60 + state.date.getUTCMinutes();
+            const curX = padL + (currentMins / 1440) * plotW;
+            const curPos = getSunPositionAt(lat, lon, solarParams);
+            const curY = zeroY - (curPos.elevation / 90) * (plotH / 2);
+
+            chartCtx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+            chartCtx.setLineDash([2, 2]);
+            chartCtx.beginPath();
+            chartCtx.moveTo(curX, padT);
+            chartCtx.lineTo(curX, h - padB);
+            chartCtx.stroke();
+            chartCtx.setLineDash([]);
+
+            chartCtx.fillStyle = '#38bdf8';
+            chartCtx.beginPath();
+            chartCtx.arc(curX, curY, 4, 0, Math.PI * 2);
+            chartCtx.fill();
+        }
+
+        // ==========================================
+        // ۵. به‌روزرسانی رابط کاربری (UI)
+        // ==========================================
+        function updateUI(solarParams) {
+            // زمان هدر و اسلایدر
+            const hrs = String(state.date.getUTCHours()).padStart(2, '0');
+            const mins = String(state.date.getUTCMinutes()).padStart(2, '0');
+            const secs = String(state.date.getUTCSeconds()).padStart(2, '0');
+            document.getElementById('headerUtcTime').innerText = `${hrs}:${mins}:${secs} UTC`;
+            document.getElementById('sliderTimeBadge').innerText = `${hrs}:${mins} UTC`;
+
+            // نمایش ساعت محلی فنلاند (EET / UTC+2)
+            const finlandDate = new Date(state.date.getTime() + 2 * 3600000);
+            const fHrs = String(finlandDate.getUTCHours()).padStart(2, '0');
+            const fMins = String(finlandDate.getUTCMinutes()).padStart(2, '0');
+            document.getElementById('finlandLocalTimeBadge').innerText = `${fHrs}:${fMins} فنلاند`;
+
+            const persianDate = new Intl.DateTimeFormat('fa-IR', {
+                year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
+            }).format(state.date);
+            const gregDate = state.date.toISOString().split('T')[0];
+            document.getElementById('headerDateDisplay').innerText = `${persianDate} (${gregDate})`;
+            datePicker.value = gregDate;
+            timeSlider.value = state.date.getUTCHours() * 60 + state.date.getUTCMinutes();
+
+            // نقطه زیرخورشیدی و پارامترهای جهانی
+            const latDir = solarParams.subsolarLat >= 0 ? 'N' : 'S';
+            const lonDir = solarParams.subsolarLon >= 0 ? 'E' : 'W';
+            document.getElementById('subsolarReadout').innerText =
+                `نقطه زیرخورشیدی: ${Math.abs(solarParams.subsolarLat).toFixed(2)}° ${latDir}, ${Math.abs(solarParams.subsolarLon).toFixed(2)}° ${lonDir}`;
+
+            document.getElementById('globalDeclination').innerText = `${solarParams.declination >= 0 ? '+' : ''}${solarParams.declination.toFixed(2)}°`;
+            document.getElementById('globalEoT').innerText = `${solarParams.eqTime >= 0 ? '+' : ''}${solarParams.eqTime.toFixed(1)}m`;
+
+            // اطلاعات نقطه انتخاب‌شده
+            const { name, lat, lon } = state.selectedPoint;
+            document.getElementById('selectedLocationName').innerText = name;
+            document.getElementById('selectedCoords').innerText =
+                `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
+
+            const sunPos = getSunPositionAt(lat, lon, solarParams);
+            document.getElementById('statElevation').innerText = `${sunPos.elevation >= 0 ? '+' : ''}${sunPos.elevation.toFixed(1)}°`;
+            document.getElementById('statAzimuth').innerText = `${sunPos.azimuth.toFixed(1)}° (${getDirectionNameFa(sunPos.azimuth)})`;
+
+            // وضعیت آسمان
+            const badge = document.getElementById('skyConditionBadge');
+            if (sunPos.elevation > 0) {
+                badge.innerText = '☀️ روز';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+            } else if (sunPos.elevation > -6) {
+                badge.innerText = '🌅 گرگ‌ومیش مدنی';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-orange-500/20 text-orange-300 border border-orange-500/40';
+            } else if (sunPos.elevation > -12) {
+                badge.innerText = '🌆 گرگ‌ومیش دریایی';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
+            } else if (sunPos.elevation > -18) {
+                badge.innerText = '🌌 گرگ‌ومیش نجومی';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40';
+            } else {
+                badge.innerText = '🌑 شب کامل';
+                badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-600';
+            }
+
+            // طلوع، غروب و طول روز
+            const sunTimes = getSunriseSunset(lat, lon, state.date);
+            document.getElementById('statSolarNoon').innerText = formatMinutesToHHMM(sunTimes.solarNoonMinutes);
+
+            if (sunTimes.status === 'polar_night') {
+                document.getElementById('statSunrise').innerText = 'شب قطبی';
+                document.getElementById('statSunset').innerText = 'شب قطبی';
+                document.getElementById('statDayLength').innerText = '0 ساعت (بدون طلوع)';
+            } else if (sunTimes.status === 'midnight_sun') {
+                document.getElementById('statSunrise').innerText = 'خورشید نیمه‌شب';
+                document.getElementById('statSunset').innerText = 'خورشید نیمه‌شب';
+                document.getElementById('statDayLength').innerText = '24 ساعت کامل';
+            } else {
+                document.getElementById('statSunrise').innerText = formatMinutesToHHMM(sunTimes.sunriseMinutes);
+                document.getElementById('statSunset').innerText = formatMinutesToHHMM(sunTimes.sunsetMinutes);
+                const dHrs = Math.floor(sunTimes.dayLengthMinutes / 60);
+                const dMins = Math.round(sunTimes.dayLengthMinutes % 60);
+                document.getElementById('statDayLength').innerText = `${dHrs} ساعت و ${dMins} دقیقه`;
+            }
+        }
+
+        function renderAll() {
+            const solarParams = getSolarParameters(state.date);
+            renderWorldMap(solarParams);
+            renderElevationChart(solarParams);
+            updateUI(solarParams);
+        }
+
+        // ==========================================
+        // ۶. رویدادها و تعامل کاربر
+        // ==========================================
+        let searchDebounceTimer = null;
+
+        async function searchGlobalCities(query) {
+            const dropdown = document.getElementById('searchResultsDropdown');
+            const trimmed = query.trim();
+
+            if (trimmed.length < 2) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            dropdown.classList.remove('hidden');
+            dropdown.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">در حال جستجو در سراسر جهان...</div>`;
+
+            try {
+                // جستجو از طریق Open-Meteo Geocoding API (پشتیبانی از فارسی و انگلیسی)
+                const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=8&language=fa&format=json`;
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (!data.results || data.results.length === 0) {
+                    // تلاش مجدد با زبان انگلیسی در صورت نبود نتیجه فارسی
+                    const fallbackRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=8&language=en&format=json`);
+                    const fallbackData = await fallbackRes.json();
+                    renderSearchResults(fallbackData.results || []);
+                } else {
+                    renderSearchResults(data.results);
+                }
+            } catch (err) {
+                console.error('خطا در جستجوی شهر:', err);
+                dropdown.innerHTML = `<div class="p-3 text-xs text-rose-400 text-center">خطا در ارتباط با سرور جستجو. شهرهای منتخب را امتحان کنید.</div>`;
+            }
+        }
+
+        function renderSearchResults(results) {
+            const dropdown = document.getElementById('searchResultsDropdown');
+            dropdown.innerHTML = '';
+
+            if (results.length === 0) {
+                dropdown.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">شهری با این نام یافت نشد.</div>`;
+                return;
+            }
+
+            results.forEach(item => {
+                const fullName = item.country ? `${item.name}، ${item.country}` : item.name;
+                const subInfo = [item.admin1, item.country_code].filter(Boolean).join(' • ');
+                const latStr = `${Math.abs(item.latitude).toFixed(2)}°${item.latitude >= 0 ? 'N' : 'S'}`;
+                const lonStr = `${Math.abs(item.longitude).toFixed(2)}°${item.longitude >= 0 ? 'E' : 'W'}`;
+
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'w-full text-right px-3 py-2.5 hover:bg-amber-500/15 transition flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <div>
+                        <div class="text-xs font-bold text-white">${item.name}</div>
+                        <div class="text-[11px] text-slate-400">${subInfo || item.country || ''}</div>
+                    </div>
+                    <div class="text-[10px] font-mono text-amber-300/90 bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800" dir="ltr">
+                        ${latStr}, ${lonStr}
+                    </div>
+                `;
+
+                row.addEventListener('click', () => {
+                    state.selectedPoint = {
+                        name: fullName,
+                        lat: item.latitude,
+                        lon: item.longitude
+                    };
+                    document.getElementById('citySearchInput').value = fullName;
+                    document.getElementById('clearSearchBtn').classList.remove('hidden');
+                    dropdown.classList.add('hidden');
+                    // زوم خودکار روی شهر جستجو شده
+                    zoomAroundPoint(item.latitude, item.longitude, 12);
+                    renderAll();
+                });
+
+                dropdown.appendChild(row);
+            });
+        }
+
+        function initEvents() {
+            // رویدادهای انتخاب کشور و منطقه
+            document.querySelectorAll('.region-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setRegionFocus(btn.dataset.region);
+                });
+            });
+
+            document.getElementById('regionSelect').addEventListener('change', (e) => {
+                if (e.target.value !== 'custom') {
+                    setRegionFocus(e.target.value);
+                }
+            });
+
+            document.getElementById('btnZoomSelected').addEventListener('click', () => {
+                zoomAroundPoint(state.selectedPoint.lat, state.selectedPoint.lon, 11);
+            });
+
+            // دکمه‌های زوم + و − روی نقشه
+            document.getElementById('btnZoomIn').addEventListener('click', () => {
+                const cLon = (state.targetView.minLon + state.targetView.maxLon) / 2;
+                const cLat = (state.targetView.minLat + state.targetView.maxLat) / 2;
+                const span = Math.max(2, (state.targetView.maxLon - state.targetView.minLon) * 0.65);
+                zoomAroundPoint(cLat, cLon, span);
+            });
+
+            document.getElementById('btnZoomOut').addEventListener('click', () => {
+                const cLon = (state.targetView.minLon + state.targetView.maxLon) / 2;
+                const cLat = (state.targetView.minLat + state.targetView.maxLat) / 2;
+                const spanLon = Math.min(360, (state.targetView.maxLon - state.targetView.minLon) * 1.5);
+                const spanLat = Math.min(180, (state.targetView.maxLat - state.targetView.minLat) * 1.5);
+                if (spanLon >= 340) {
+                    setRegionFocus('world');
+                } else {
+                    setRegionFocus('custom', {
+                        minLon: Math.max(-180, cLon - spanLon / 2),
+                        maxLon: Math.min(180, cLon + spanLon / 2),
+                        minLat: Math.max(-90, cLat - spanLat / 2),
+                        maxLat: Math.min(90, cLat + spanLat / 2)
+                    });
+                }
+            });
+
+            // رویدادهای جستجوی جهانی شهرها
+            const searchInput = document.getElementById('citySearchInput');
+            const clearBtn = document.getElementById('clearSearchBtn');
+            const dropdown = document.getElementById('searchResultsDropdown');
+
+            searchInput.addEventListener('input', (e) => {
+                const val = e.target.value;
+                if (val.length > 0) {
+                    clearBtn.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                }
+
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(() => {
+                    searchGlobalCities(val);
+                }, 300);
+            });
+
+            clearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                clearBtn.classList.add('hidden');
+                dropdown.classList.add('hidden');
+                searchInput.focus();
+            });
+
+            // ساخت دکمه‌های شهرها (شهرهای فنلاند + شهرهای منتخب جهان)
+            const cityContainer = document.getElementById('cityButtons');
+            ALL_PIN_CITIES.forEach(city => {
+                const btn = document.createElement('button');
+                btn.className = city.isFinland
+                    ? 'px-2.5 py-1 rounded-lg bg-sky-950/80 hover:bg-amber-500/20 hover:text-amber-300 border border-sky-700/60 text-xs text-sky-200 transition'
+                    : 'px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-amber-500/20 hover:text-amber-300 border border-slate-700/80 text-xs text-slate-300 transition';
+                btn.innerText = city.name.split('،')[0];
+                btn.addEventListener('click', () => {
+                    state.selectedPoint = { ...city };
+                    searchInput.value = '';
+                    clearBtn.classList.add('hidden');
+                    if (city.isFinland && state.activeRegion !== 'finland') {
+                        setRegionFocus('finland');
+                    } else if (!city.isFinland && state.activeRegion === 'finland') {
+                        zoomAroundPoint(city.lat, city.lon, 14);
+                    }
+                    renderAll();
+                });
+                cityContainer.appendChild(btn);
+            });
+
+            // اسلایدر ساعت شبانه‌روز
+            timeSlider.addEventListener('input', (e) => {
+                const totalMins = parseInt(e.target.value, 10);
+                const hrs = Math.floor(totalMins / 60);
+                const mins = totalMins % 60;
+                state.date.setUTCHours(hrs, mins, 0);
+                renderAll();
+            });
+
+            // انتخاب تاریخ
+            datePicker.addEventListener('change', (e) => {
+                if (!e.target.value) return;
+                const [y, m, d] = e.target.value.split('-').map(Number);
+                state.date.setUTCFullYear(y, m - 1, d);
+                renderAll();
+            });
+
+            // دکمه‌های رویدادهای نجومی سال
+            document.querySelectorAll('.season-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const y = state.date.getUTCFullYear();
+                    const season = btn.dataset.season;
+                    if (season === 'vernal') state.date.setUTCFullYear(y, 2, 20);
+                    if (season === 'summer') state.date.setUTCFullYear(y, 5, 21);
+                    if (season === 'autumnal') state.date.setUTCFullYear(y, 8, 22);
+                    if (season === 'winter') state.date.setUTCFullYear(y, 11, 21);
+                    renderAll();
+                });
+            });
+
+            // دکمه زمان اکنون
+            document.getElementById('btnLiveNow').addEventListener('click', () => {
+                state.isPlaying = false;
+                updatePlayButtonUI();
+                state.date = new Date();
+                renderAll();
+            });
+
+            // پخش/توقف انیمیشن
+            document.getElementById('btnPlayPause').addEventListener('click', () => {
+                state.isPlaying = !state.isPlaying;
+                updatePlayButtonUI();
+            });
+
+            document.getElementById('simSpeed').addEventListener('change', (e) => {
+                state.speed = parseInt(e.target.value, 10);
+            });
+
+            // چک‌باکس‌های نمایش لایه‌ها
+            document.getElementById('toggleLabels').addEventListener('change', (e) => {
+                state.showLabels = e.target.checked;
+                renderAll();
+            });
+
+            document.getElementById('toggleContours').addEventListener('change', (e) => {
+                state.showContours = e.target.checked;
+                renderAll();
+            });
+
+            document.getElementById('toggleGrid').addEventListener('change', (e) => {
+                state.showGrid = e.target.checked;
+                renderAll();
+            });
+
+            // پشتیبانی از کشیدن (Pan)، اسکرول زوم (Wheel) و کلیک انتخاب نقطه روی نقشه
+            canvas.addEventListener('mousedown', (e) => {
+                state.isDragging = true;
+                state.dragMoved = false;
+                state.lastMouseX = e.clientX;
+                state.lastMouseY = e.clientY;
+            });
+
+            window.addEventListener('mouseup', () => {
+                state.isDragging = false;
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomFactor = e.deltaY > 0 ? 1.25 : 0.8;
+                const cLon = (state.targetView.minLon + state.targetView.maxLon) / 2;
+                const cLat = (state.targetView.minLat + state.targetView.maxLat) / 2;
+                const newSpanLon = Math.max(2, Math.min(360, (state.targetView.maxLon - state.targetView.minLon) * zoomFactor));
+                const newSpanLat = Math.max(1.5, Math.min(180, (state.targetView.maxLat - state.targetView.minLat) * zoomFactor));
+
+                if (newSpanLon >= 350) {
+                    setRegionFocus('world');
+                } else {
+                    setRegionFocus('custom', {
+                        minLon: Math.max(-180, cLon - newSpanLon / 2),
+                        maxLon: Math.min(180, cLon + newSpanLon / 2),
+                        minLat: Math.max(-90, cLat - newSpanLat / 2),
+                        maxLat: Math.min(90, cLat + newSpanLat / 2)
+                    });
+                }
+            }, { passive: false });
+
+            // کلیک روی نقشه برای انتخاب نقطه دلخواه (اگر کاربر در حال درگ کردن نبوده باشد)
+            canvas.addEventListener('click', (e) => {
+                if (state.dragMoved) return;
+                const rect = canvas.getBoundingClientRect();
+                const bounds = getAdjustedViewBounds(canvas.width, canvas.height);
+                const { lat, lon } = pixelToGeo(
+                    e.clientX - rect.left,
+                    e.clientY - rect.top,
+                    bounds,
+                    rect.width,
+                    rect.height
+                );
+
+                state.selectedPoint = {
+                    name: 'نقطه انتخاب‌شده روی نقشه',
+                    lat,
+                    lon
+                };
+                renderAll();
+            });
+
+            // تولتیپ شناور و درگ نقشه هنگام حرکت موس
+            const tooltip = document.getElementById('hoverTooltip');
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const bounds = getAdjustedViewBounds(canvas.width, canvas.height);
+
+                if (state.isDragging) {
+                    const dx = e.clientX - state.lastMouseX;
+                    const dy = e.clientY - state.lastMouseY;
+                    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) state.dragMoved = true;
+
+                    const dLon = (dx / rect.width) * (bounds.maxLon - bounds.minLon);
+                    const dLat = (dy / rect.height) * (bounds.maxLat - bounds.minLat);
+
+                    const spanLon = state.targetView.maxLon - state.targetView.minLon;
+                    const spanLat = state.targetView.maxLat - state.targetView.minLat;
+
+                    let nMinLon = Math.max(-180, Math.min(180 - spanLon, state.targetView.minLon - dLon));
+                    let nMinLat = Math.max(-90, Math.min(90 - spanLat, state.targetView.minLat + dLat));
+
+                    state.targetView = {
+                        minLon: nMinLon,
+                        maxLon: nMinLon + spanLon,
+                        minLat: nMinLat,
+                        maxLat: nMinLat + spanLat
+                    };
+                    state.view = { ...state.targetView };
+                    state.lastMouseX = e.clientX;
+                    state.lastMouseY = e.clientY;
+                    renderAll();
+                    return;
+                }
+
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const { lat, lon } = pixelToGeo(x, y, bounds, rect.width, rect.height);
+
+                const sp = getSolarParameters(state.date);
+                const sunPos = getSunPositionAt(lat, lon, sp);
+
+                tooltip.classList.remove('hidden');
+                tooltip.style.left = `${Math.min(rect.width - 145, x + 12)}px`;
+                tooltip.style.top = `${Math.max(8, y - 38)}px`;
+                tooltip.innerHTML = `
+                    <div dir="ltr" class="font-mono text-[10px] text-slate-300">${lat.toFixed(2)}°, ${lon.toFixed(2)}°</div>
+                    <div class="text-amber-300 font-semibold">ارتفاع خورشید: ${sunPos.elevation.toFixed(1)}°</div>
+                `;
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                tooltip.classList.add('hidden');
+            });
+
+            // بستن لیست کشویی جستجو هنگام کلیک بیرون از آن
+            document.addEventListener('click', (e) => {
+                if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                resizeCanvases();
+                renderAll();
+            });
+        }
+
+        // حلقه انیمیشن گذر زمان و انیمیشن نرم تغییر نمای دوربین (Zoom/Pan)
+        let lastFrameTime = 0;
+        function animationLoop(timestamp) {
+            let needsRender = false;
+
+            // انیمیشن نرم انتقال دوربین بین کشورها و مناطق
+            const keys = ['minLon', 'maxLon', 'minLat', 'maxLat'];
+            let diff = 0;
+            keys.forEach(k => {
+                diff += Math.abs(state.targetView[k] - state.view[k]);
+            });
+            if (diff > 0.01) {
+                keys.forEach(k => {
+                    state.view[k] += (state.targetView[k] - state.view[k]) * 0.18;
+                });
+                needsRender = true;
+            }
+
+            if (state.isPlaying) {
+                const dt = (timestamp - lastFrameTime) / 1000;
+                if (dt > 0.03) {
+                    if (state.speed === 60) {
+                        state.date = new Date(state.date.getTime() + 86400000);
+                    } else {
+                        const addedMinutes = dt * 15 * state.speed;
+                        state.date = new Date(state.date.getTime() + addedMinutes * 60000);
+                    }
+                    needsRender = true;
+                    lastFrameTime = timestamp;
+                }
+            } else {
+                lastFrameTime = timestamp;
+            }
+
+            if (needsRender) {
+                renderAll();
+            }
+            requestAnimationFrame(animationLoop);
+        }
+
+        // شروع برنامه پس از بارگذاری کامل صفحه
+        window.onload = function () {
+            resizeCanvases();
+            initEvents();
+            loadWorldMap();
+            requestAnimationFrame(animationLoop);
+        };
+    </script>
+</body>
+</html>
